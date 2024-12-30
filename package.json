@@ -1,7 +1,7 @@
 {
   "name": "http-client-for-ts",
   "version": "2.0.2",
-  "description": "An http client for making requests inspired by the Java http client design",
+  "description": "A HTTP client for making requests inspired by the design of the Java HTTP client",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "private": false,

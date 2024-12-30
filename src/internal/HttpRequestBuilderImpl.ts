@@ -165,10 +165,7 @@ export class HttpRequestBuilderImpl implements Builder {
 
     private ensureRequest(): void {
         if (isFalsy(this._url)) {
-            throw new TypeError("Valid URL is required: " + this._url);
-        }
-        if (isFalsy(this._method)) {
-            throw new TypeError("Valid HTTP method is required: " + this._method);
+            throw new TypeError("Invalid URL: " + this._url);
         }
     }
 

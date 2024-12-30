@@ -7,6 +7,7 @@ import { HttpTimeoutException } from "../error/HttpTimeoutException";
 import { RetryConfig } from "./RetryConfig";
 import { RetryPolicy } from "../config-types/RetryPolicy";
 import { isFalsy, isType } from "./common/ValidationUtils";
+import { RequestInitBuilder } from "../util/RequestInitBuilder";
 
 /**
  * @internal
@@ -14,7 +15,7 @@ import { isFalsy, isType } from "./common/ValidationUtils";
 export class HttpClientImpl implements HttpClientType {
 
     private readonly _connectTimeout: number;
-    private readonly _redirectPolicy: RequestRedirect;
+    private readonly _redirect: RequestRedirect;
     private readonly _priority: RequestPriority;
     private readonly _controller: AbortController;
     private readonly _retry: RetryConfig;
@@ -28,12 +29,12 @@ export class HttpClientImpl implements HttpClientType {
 
     public constructor(
         connectTimeout: number,
-        redirectPolicy: RequestRedirect,
+        redirect: RequestRedirect,
         priority: RequestPriority,
         retry: RetryConfig
     ) {
         this._connectTimeout = connectTimeout;
-        this._redirectPolicy = redirectPolicy;
+        this._redirect = redirect;
         this._priority = priority;
         this._retry = retry;
         this._controller = new AbortController();
@@ -46,7 +47,7 @@ export class HttpClientImpl implements HttpClientType {
     }
 
     public followRedirects(): RequestRedirect {
-        return this._redirectPolicy;
+        return this._redirect;
     }
 
     public priority(): RequestPriority {
@@ -110,20 +111,20 @@ export class HttpClientImpl implements HttpClientType {
     }
 
     private createRequestInit(request: HttpRequest): RequestInit {
-        return Object.freeze({
-            method: request.method(),
-            headers: request.headers(),
-            body: this.serializeBody(request.body()),
-            mode: request.mode(),
-            credentials: request.credentials(),
-            cache: request.cache(),
-            redirect: this._redirectPolicy,
-            referrer: request.referrer(),
-            referrerPolicy: request.referrerPolicy(),
-            keepalive: request.keepalive(),
-            signal: this.getAbortSignal(request),
-            priority: this._priority,
-        });
+        return RequestInitBuilder.builder()
+            .body(this.serializeBody(request.body()))
+            .cache(request.cache())
+            .credentials(request.credentials())
+            .headers(request.headers())
+            .keepalive(request.keepalive())
+            .method(request.method())
+            .mode(request.mode())
+            .priority(this._priority)
+            .redirect(this._redirect)
+            .referrer(request.referrer())
+            .referrerPolicy(request.referrerPolicy())
+            .signal(this.getAbortSignal(request))
+            .build()
     }
 
     private setupTimeout(request: HttpRequest): number {

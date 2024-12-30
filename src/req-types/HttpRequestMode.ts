@@ -5,8 +5,8 @@
  * @see [Fetch Standard - CORS Protocol](https://fetch.spec.whatwg.org/#cors-protocol)
  */
 export enum HttpRequestMode {
-    NAVIGATE = 'navigate',
-    SAME_ORIGIN = 'same-origin',
-    NO_CORS = 'no-cors',
-    CORS = 'cors'
+    NAVIGATE = "navigate",
+    SAME_ORIGIN = "same-origin",
+    NO_CORS = "no-cors",
+    CORS = "cors"
 }

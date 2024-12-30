@@ -29,7 +29,7 @@ export class RetryConfig {
         if (maxAttempts <= 0) {
             throw new TypeError("Invalid max attempts range: " + maxAttempts);
         }
-        if (delay < 0) {
+        if (delay <= 0) {
             throw new TypeError("Invalid delay range: " + delay);
         }
     }

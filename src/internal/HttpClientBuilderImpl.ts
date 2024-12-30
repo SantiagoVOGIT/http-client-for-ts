@@ -12,13 +12,13 @@ import { isFalsy, isIncluded, isType } from "./common/ValidationUtils";
 export class HttpClientBuilderImpl implements Builder {
 
     private _connectTimeout: number;
-    private _redirectPolicy: RequestRedirect;
+    private _redirect: RequestRedirect;
     private _priority: RequestPriority;
     private _retry: RetryConfig;
 
     public constructor() {
         this._connectTimeout = null;
-        this._redirectPolicy = Redirect.FOLLOW;
+        this._redirect = Redirect.FOLLOW;
         this._priority = Priority.AUTO;
         this._retry = new RetryConfig(RetryPolicy.NEVER, null, null)
     }
@@ -35,7 +35,7 @@ export class HttpClientBuilderImpl implements Builder {
     }
 
     public followRedirects(policy: Redirect): Builder {
-        this._redirectPolicy = policy;
+        this._redirect = policy;
         return this;
     }
 
@@ -56,7 +56,7 @@ export class HttpClientBuilderImpl implements Builder {
     public build(): HttpClient {
         return new HttpClientImpl(
             this._connectTimeout,
-            this._redirectPolicy,
+            this._redirect,
             this._priority,
             this._retry
         );

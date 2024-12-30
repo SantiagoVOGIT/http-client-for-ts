@@ -5,7 +5,7 @@
  * @see [Priority Hints Spec](https://wicg.github.io/priority-hints/)
  */
 export enum Priority {
-    AUTO = 'auto',
-    HIGH = 'high',
-    LOW = 'low'
+    AUTO = "auto",
+    HIGH = "high",
+    LOW = "low"
 }
