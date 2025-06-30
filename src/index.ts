@@ -13,5 +13,5 @@ export { Priority } from './init-types/Priority';
 export { Redirect } from './init-types/Redirect';
 export { Referrer } from './init-types/Referrer';
 export { HttpException } from './error/HttpException';
-export { HttpTimeoutException } from './error/HttpTimeoutException';
 export { HttpConnectException } from './error/HttpConnectException';
+export { HttpTimeoutException } from './error/HttpTimeoutException';
