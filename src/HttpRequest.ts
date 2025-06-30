@@ -1,81 +1,78 @@
+import { CachePolicy } from "./init-types/CachePolicy";
+import { CredentialMode } from "./init-types/CredentialMode";
+import { ModeRequest } from "./init-types/ModeRequest";
+import { Referrer } from "./init-types/Referrer";
 import { HttpRequestBuilderImpl } from "./internal/HttpRequestBuilderImpl";
-import { HttpMethod } from "./req-types/HttpMethod";
-import { CachePolicy } from "./req-types/CachePolicy";
-import { CredentialMode } from "./req-types/CredentialMode";
-import { HttpRequestMode } from "./req-types/HttpRequestMode";
-import { Referrer } from "./req-types/Referrer";
+import { HttpHeaders } from "./util/HttpHeaders";
+import { HttpMethod } from "./util/HttpMethod";
+import { MediaType } from "./util/MediaType";
 
 /**
- * An immutable representation of an HTTP request.
+ * Immutable HTTP request configuration with builder pattern construction.
  *
- * This class represents the full configuration of an HTTP request including URL,
- * method, headers, body, and other settings. Instances are created using the builder pattern
- * through {@link HttpRequest.newBuilder}.
+ * Represents complete request configuration including URL, method, headers, body,
+ * and Fetch API settings. Created through the fluent builder interface.
  *
  * @example
- * ```typescript
+ * ```TypeScript
  * const request = HttpRequest.newBuilder()
- *   .url("https://api.example.com/data")
+ *   .url("https://api.example.com/users")
  *   .method(HttpMethod.POST)
  *   .header("Content-Type", "application/json")
- *   .body<UserData>({ id: 123 })
+ *   .body({ name: "John" })
  *   .build();
  * ```
- *
- * @remarks
- * - All instances are immutable once created through the builder
- * - Required fields are URL and HTTP method
- * - All other fields are optional with sensible defaults
- * - Query parameters can be set via dedicated methods or included in the URL
- * - Headers and query parameters maintain insertion order
- *
- * @see {@link https://developer.mozilla.org/en-US/docs/Web/API/Request|MDN Request API}
  */
 export abstract class HttpRequest {
 
-    /**
-     * Gets the request URL including query parameters.
-     *
-     * @returns The complete URL with query string
-     */
     protected constructor() {
     }
 
     /**
      * Creates a new request builder instance.
      *
-     * @returns A new {@link Builder} instance to configure the request
+     * @returns New Builder for configuring the request
      *
      * @example
-     * ```typescript
-     * const body: ExampleData = {
-     *     id: 132
-     * }
-     *
-     * const request: HttpRequest = HttpRequest.newBuilder()
+     * ```TypeScript
+     * const request = HttpRequest.newBuilder()
      *   .url("https://api.example.com/data")
-     *   .method(HttpMethod.POST)
-     *   .body<ExampleData>(body)
+     *   .method(HttpMethod.GET)
      *   .build();
      * ```
      */
     public static newBuilder(): Builder {
-        return new HttpRequestBuilderImpl()
+        return new HttpRequestBuilderImpl();
     }
 
     /**
-     * Gets the request URL including query parameters.
+     * Gets the complete request URL including query parameters.
      *
-     * @returns The complete URL with query string
+     * @returns URL with merged query string
      */
     public abstract url(): URL;
 
     /**
-     * Gets the request headers.
+     * Gets the HTTP method string.
      *
-     * @returns The {@link Headers} object containing all request headers
+     * @returns HTTP method (GET, POST, etc.)
+     */
+    public abstract method(): string;
+
+    /**
+     * Gets the request headers collection.
+     *
+     * @returns {@link Headers} object containing all request headers
      */
     public abstract headers(): Headers;
+
+    /**
+     * Gets the request body with type casting.
+     *
+     * @template T Expected body type
+     * @returns Typed body content, or `null` if not set
+     */
+    public abstract body<T>(): T;
 
     /**
      * Gets the request timeout in milliseconds.
@@ -84,250 +81,251 @@ export abstract class HttpRequest {
      */
     public abstract timeout(): number;
 
-    /**
-     * Gets the HTTP method.
-     *
-     * @returns The HTTP method string (GET, POST, etc.)
-     */
-    public abstract method(): string;
-
-    /**
-     * Gets the request body.
-     *
-     * @template T - The body type
-     * @returns The body content, or null if body no set
-     */
-    public abstract body<T>(): T;
-
-    /**
-     * Gets the URL query parameters.
-     *
-     * @returns The URLSearchParams object containing query parameters
-     */
-    public abstract queryParams(): URLSearchParams;
-
-    /**
-     * Gets the cache mode.
-     *
-     * @returns The {@link CachePolicy} setting
-     */
+    /** @internal */
     public abstract cache(): RequestCache;
 
-    /**
-     * Gets the credentials mode.
-     *
-     * @returns The {@link CredentialMode} setting
-     */
+    /** @internal */
     public abstract credentials(): RequestCredentials;
 
-    /**
-     * Gets whether keepalive is enabled.
-     *
-     * @returns True if keepalive is enabled, false otherwise
-     */
+    /** @internal */
     public abstract keepalive(): boolean;
 
-    /**
-     * Gets the request mode (CORS policy).
-     *
-     * @returns The {@link HttpRequestMode} setting
-     */
+    /** @internal */
     public abstract mode(): RequestMode;
 
-    /**
-     * Gets the abort signal.
-     *
-     * @returns The {@link AbortSignal} instance, or null if none set
-     */
+    /** @internal */
     public abstract signal(): AbortSignal;
 
-    /**
-     * Gets the request referrer URL.
-     *
-     * @returns The referrer URL string, or empty string if none set
-     */
+    /** @internal */
     public abstract referrer(): string;
 
-    /**
-     * Gets the referrer policy.
-     *
-     * @returns The {@link Referrer} policy setting
-     */
+    /** @internal */
     public abstract referrerPolicy(): ReferrerPolicy;
+
+    /** @internal */
+    public abstract queryParams(): URLSearchParams;
 }
 
 /**
- * @internal
- */
-export type { HttpRequest as HttpRequestType };
-
-/**
- * A builder interface for configuring HTTP requests.
+ * Builder for configuring HTTP requests with fluent interface.
  *
- * Provides a fluent API to construct immutable {@link HttpRequest} instances with
- * customized settings for making HTTP requests.
+ * @example
+ * ```TypeScript
+ * const request = HttpRequest.newBuilder()
+ *   .url("https://api.example.com/users")
+ *   .method(HttpMethod.POST)
+ *   .header("Authorization", "Bearer token")
+ *   .body({ name: "John", email: "john@example.com" })
+ *   .timeout(5000)
+ *   .build();
+ * ```
  */
 export interface Builder {
 
     /**
-     * Sets the URL for the HTTP request.
+     * Sets the target URL for the request.
      *
-     * @param url - The target URL as string or URL object
-     * @returns The builder instance for method chaining
-     * @throws {TypeError} If URL is invalid
+     * @param url Target URL as string or {@link URL} object
+     * @returns Builder instance for chaining
+     * @throws {TypeError} If the URL is invalid or falsy
      *
      * @example
-     * ```typescript
-     * url("https://api.example.com/data")
-     * // or
-     * url(new URL("https://api.example.com/data"))
+     * ```TypeScript
+     * .url("https://api.example.com/data")
+     * .url(new URL("https://api.example.com/data"))
      * ```
      */
     url(url: URL | string): Builder;
 
     /**
-     * Adds or updates a single header in the request.
+     * Sets a single request header.
      *
-     * @param name - The header name
-     * @param value - The header value
-     * @returns The builder instance for method chaining
+     * @param name Header name
+     * @param value Header value
+     * @returns Builder instance for chaining
      * @throws {TypeError} If name or value is invalid
+     *
+     * @example
+     * ```TypeScript
+     * .header("Content-Type", "application/json")
+     * .header(HttpHeaders.AUTHORIZATION, "Bearer token")
+     * ```
      */
-    header(name: string, value: string): Builder;
+    header(name: HttpHeaders | string, value: MediaType | string): Builder;
 
     /**
-     * Sets multiple headers at once.
+     * Sets multiple headers from an object.
      *
-     * @param headers - Record of header names to values
-     * @returns The builder instance for method chaining
-     * @throws {TypeError} If headers object is invalid
+     * @param headers Object mapping header names to values
+     * @returns Builder instance for chaining
+     * @throws {TypeError} If {@link headers} object is invalid
+     *
+     * @example
+     * ```TypeScript
+     * .headers({
+     *   "Authorization": "Bearer token",
+     *   "User-Agent": "MyApp/1.0.0",
+     *   //With utility enum classes
+     *   [HttpHeaders.ACCEPT]: MediaType.APPLICATION_JSON
+     * })
+     * ```
      */
-    headers(headers: Record<string, string>): Builder;
+    headers(headers: Record<HttpHeaders | string, MediaType | string>): Builder;
 
     /**
-     * Sets the request timeout in milliseconds.
+     * Sets the request timeout duration.
      *
-     * @param duration - Timeout duration in ms
-     * @returns The builder instance for method chaining
-     * @throws {TypeError} If duration is not a positive number
+     * @param duration Timeout in milliseconds (must be > 0)
+     * @returns Builder instance for chaining
+     * @throws {TypeError} If duration is invalid
      */
     timeout(duration: number): Builder;
 
     /**
      * Sets the HTTP method for the request.
      *
-     * @param method - The {@link HttpMethod} or string method
-     * @returns The builder instance for method chaining
+     * @param method HTTP method enum or string
+     * @returns {@link Builder} instance for chaining
      * @throws {TypeError} If method is invalid
      *
      * @example
-     * ```typescript
-     * method(HttpMethod.POST)
+     * ```TypeScript
+     * .method(HttpMethod.POST)
+     * .method("PATCH")
      * ```
      */
     method(method: HttpMethod | string): Builder;
 
     /**
-     * Sets the request body.
+     * Sets the request body. Automatically serializes based on the type of input.
      *
-     * @template T - The body type
-     * @param body - The body content
-     * @returns The builder instance for method chaining
+     * @template T Body content type
+     * @param body Content to serialize
+     * @returns Builder instance for method chaining
+     * @throws {TypeError} JSON serialization failure
      *
-     * @remarks
-     * Supported body types:
-     * - JSON-serializable objects
-     * - String
-     * - FormData
-     * - Blob
-     * - ArrayBuffer
-     * - URLSearchParams
-     * - ReadableStream
+     * @remarks Serialization rules:
+     * - Direct pass-through: {@link FormData}, {@link Blob}, {@link ArrayBuffer}, {@link URLSearchParams},
+     * {@link ReadableStream}, typed arrays, `string`f
+     * - JSON serialization: Objects, primitives (except string)
+     * - Null conversion: `null`, `undefined` → `null`
+     *
+     * @example
+     * ```TypeScript
+     * .body({ id: 1 }) // Objects → JSON
+     * .body(new FormData()) // Direct pass-through
+     * .body(null) // → null
+     * ```
      */
     body<T>(body: T): Builder;
 
     /**
      * Adds a single query parameter.
      *
-     * @param name - Parameter name
-     * @param value - Parameter value
-     * @returns The builder instance for method chaining
+     * @param name Parameter name
+     * @param value Parameter value
+     * @returns Builder instance for chaining
      * @throws {TypeError} If name or value is invalid
+     *
+     * @example
+     * ```TypeScript
+     * .queryParam("page", "1")
+     * .queryParam("filter", "active")
+     * ```
      */
     queryParam(name: string, value: string): Builder;
 
     /**
-     * Sets multiple query parameters at once.
+     * Sets multiple query parameters from an object.
      *
-     * @param params - Record of parameter names to values
-     * @returns The builder instance for method chaining
-     * @throws {TypeError} If params object is invalid
+     * @param params Object mapping parameter names to values
+     * @returns Builder instance for chaining
+     * @throws {TypeError} If {@link params} object is invalid
+     *
+     * @example
+     * ```TypeScript
+     * .queryParams({
+     *   "page": "1",
+     *   "limit": "10"
+     * })
+     * ```
      */
     queryParams(params: Record<string, string>): Builder;
 
     /**
-     * Sets the cache mode for the request.
+     * Sets the cache policy for the request.
      *
-     * @param cacheMode - The {@link CachePolicy} to use
-     * @returns The builder instance for method chaining
+     * @param cacheMode Cache policy to apply
+     * @returns Builder instance for chaining
+     * @throws {TypeError} If policy is invalid
      */
     cache(cacheMode: CachePolicy): Builder;
 
     /**
-     * Sets the credentials mode for the request.
+     * Sets the credential handling mode.
      *
-     * @param credentials - The {@link CredentialMode} to use
-     * @returns The builder instance for method chaining
+     * @param credentials Credentials policy for cross-origin requests
+     * @returns Builder instance for chaining
+     * @throws {TypeError} If mode is invalid
      */
     credentials(credentials: CredentialMode): Builder;
 
     /**
-     * Sets whether to keep the connection alive.
+     * Sets the keepalive connection option.
      *
-     * @param enable - True to enable keepalive
-     * @returns The builder instance for method chaining
-     * @throws {TypeError} If enable is not a boolean or falsy
+     * @param enable True to keep connection alive after page unload
+     * @returns Builder instance for chaining
+     * @throws {TypeError} If enable is invalid
      */
     keepalive(enable: boolean): Builder;
 
     /**
-     * Sets the request mode (CORS policy).
+     * Sets the CORS mode for the request.
      *
-     * @param mode - The {@link HttpRequestMode} to use
-     * @returns The builder instance for method chaining
+     * @param mode Request mode for cross-origin handling
+     * @returns Builder instance for chaining
+     * @throws {TypeError} If mode is invalid
      */
-    mode(mode: HttpRequestMode): Builder;
+    mode(mode: ModeRequest): Builder;
 
     /**
-     * Sets an abort signal to cancel the request.
+     * Sets an abort signal for request cancellation.
      *
-     * @param signal - The AbortSignal to use
-     * @returns The builder instance for method chaining
+     * @param signal AbortSignal to control request cancellation
+     * @returns Builder instance for chaining
+     *
+     * @example
+     * ```TypeScript
+     * const controller = new AbortController();
+     * .signal(controller.signal)
+     *
+     * // Later: controller.abort();
+     * ```
      */
-    signal(signal: AbortSignal): Builder;
+     signal(signal: AbortSignal): Builder;
 
     /**
-     * Sets the request referrer.
+     * Sets the request referrer URL.
      *
-     * @param referrer - The referrer URL
-     * @returns The builder instance for method chaining
+     * @param referrer Referrer URL string
+     * @returns Builder instance for chaining
      */
     referrer(referrer: string): Builder;
-
 
     /**
      * Sets the referrer policy.
      *
-     * @param policy - The {@link Referrer} policy to use
-     * @returns The builder instance for method chaining
+     * @param policy Policy controlling referrer information disclosure
+     * @returns Builder instance for chaining
+     * @throws {TypeError} If policy is invalid
      */
     referrerPolicy(policy: Referrer): Builder;
 
     /**
-     * Creates an immutable {@link HttpRequest} instance with the configured settings.
+     * Creates the immutable HttpRequest instance.
      *
-     * @returns A new configured {@link HttpRequest} instance
-     * @throws {TypeError} If required fields ({@link url}, {@link method}) are not set or are invalid
+     * @returns Configured {@link HttpRequest} instance
+     * @throws {TypeError} If required fields ({@link url}) are missing
      */
     build(): HttpRequest;
 }

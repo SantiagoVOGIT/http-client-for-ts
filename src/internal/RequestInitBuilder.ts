@@ -1,3 +1,6 @@
+/**
+ * @internal
+ */
 export class RequestInitBuilder {
 
     private _body: BodyInit | null;

@@ -1,4 +1,14 @@
+/**
+ * Enumeration of standard MIME media types.
+ *
+ * @example
+ * ```TypeScript
+ * // Setting content type for JSON request
+ *  .header('Content-Type', MediaType.APPLICATION_JSON)
+ * ```
+ */
 export enum MediaType {
+
     ALL_VALUE = "*/*",
     APPLICATION_ATOM_XML = "application/atom+xml",
     APPLICATION_CBOR = "application/cbor",

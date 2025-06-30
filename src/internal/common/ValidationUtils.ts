@@ -1,6 +1,5 @@
 /**
  * @internal
- * @private
  */
 export function isFalsy<T>(value: T): boolean {
     return !value;

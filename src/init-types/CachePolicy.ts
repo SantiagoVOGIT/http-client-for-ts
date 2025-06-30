@@ -2,7 +2,6 @@
  * Cache policies for HTTP requests.
  *
  * @see [MDN Cache API](https://developer.mozilla.org/en-US/docs/Web/API/Request/cache)
- * @see [Fetch Standard - Cache Modes](https://fetch.spec.whatwg.org/#concept-request-cache-mode)
  */
 export enum CachePolicy {
     DEFAULT = "default",

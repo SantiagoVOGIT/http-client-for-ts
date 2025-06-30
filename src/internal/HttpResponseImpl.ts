@@ -1,5 +1,6 @@
-import { HttpResponse } from "../HttpResponse";
 import { HttpRequest } from "../HttpRequest";
+import { HttpResponse } from "../HttpResponse";
+import { HttpStatus } from "../util/http-status/HttpStatus";
 
 /**
  * @internal
@@ -19,7 +20,7 @@ export class HttpResponseImpl<T> implements HttpResponse<T> {
         headers: Headers,
         url: URL,
         request: HttpRequest,
-        primitiveResponse: Response,
+        primitiveResponse: Response
     ) {
         this._statusCode = statusCode;
         this._body = body;
@@ -29,6 +30,10 @@ export class HttpResponseImpl<T> implements HttpResponse<T> {
         this._primitiveResponse = primitiveResponse;
 
         Object.freeze(this);
+    }
+
+    public httpStatus(): HttpStatus {
+        return HttpStatus.resolve(this._statusCode);
     }
 
     public statusCode(): number {

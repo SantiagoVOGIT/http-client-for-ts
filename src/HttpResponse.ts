@@ -1,133 +1,146 @@
 import { HttpRequest } from "./HttpRequest";
+import { HttpStatus } from "./util/http-status/HttpStatus";
 
 /**
- * An interface representing an HTTP response.
+ * Represents an HTTP response with strongly-typed body content.
  *
- * Contains the response data, status, headers and other properties from a completed
- * HTTP request. The generic type parameter T defines the expected response body type.
+ * Provides access to response metadata, headers, and deserialized body data
+ * from completed HTTP requests. Immutable once created.
  *
- * @typeParam T - The type of the response body
+ * @template T - Response body type
  *
  * @example
- * ```typescript
- * interface UserData {
+ * ```TypeScript
+ * interface User {
  *   id: number;
  *   name: string;
  * }
  *
- * const request: HttpRequest = HttpRequest.newBuilder()
- *   .url("https://api.example.com/users/1")
- *   .build();
- *
- * const response: HttpResponse<UserData> = await client.send<UserData>(request);
+ * const response: HttpResponse<User> = await client.send(request);
  *
  * if (response.ok()) {
- *   const user: UserData = response.body();
- *   console.log(user.name);
+ *   const user: User = response.body();
+ *   console.log(`User: ${user.name}`);
  * }
  * ```
- *
- * @remarks
- * - Response body is automatically deserialized based on Content-Type
- * - Headers and query parameters are immutable
- * - Original request is accessible through {@link request} method
- * - Raw Response object available via {@link primitiveResponse}
- *
- * @see {@link https://developer.mozilla.org/en-US/docs/Web/API/Response|MDN Response API}
  */
 export interface HttpResponse<T> {
 
     /**
-     * Gets the HTTP status code of the response.
+     * Gets the HTTP status with utility methods.
      *
-     * @returns The numeric HTTP status code (e.g. 200, 404, 500)
+     * @returns {@link HttpStatus} instance, or `null` for unknown status codes
+     *
+     * @example
+     * ```TypeScript
+     * const status = response.httpStatus();
+     * if (status?.is2xxSuccessful()) {
+     *   // Handle success
+     * }
+     * ```
+     */
+    httpStatus(): HttpStatus;
+
+    /**
+     * Gets the numeric HTTP status code.
+     *
+     * @returns Status code (100-599)
      */
     statusCode(): number;
 
     /**
-     * Gets the original request that generated this response.
+     * Gets the original HttpRequest object that generated this response.
      *
-     * @returns The {@link HttpRequest} instance
+     * @returns The source {@link HttpRequest} instance
      */
     request(): HttpRequest;
 
     /**
-     * Gets the response headers.
+     * Gets the response headers collection.
      *
-     * @returns The {@link Headers} object containing all response headers
+     * @returns Immutable {@link Headers} object
+     *
+     * @example
+     * ```TypeScript
+     * const contentType: string = response.headers().get("content-type");
+     * const hasAuth: boolean = response.headers().has("authorization");
+     * ```
      */
     headers(): Headers;
 
     /**
      * Gets the deserialized response body.
      *
-     * @template T - The expected body type
-     * @returns The response body of type T, or null if no body
+     * Body is automatically parsed based on Content-Type header:
+     * - `application/json` → parsed as JSON
+     * - `text/*` → returned as string
+     * - Others → returned as received
+     *
+     * @returns Typed response body, or `null` if empty
+     * @throws {TypeError} When body already consumed or deserialization failed
      */
     body(): T;
 
     /**
-     * Gets the final URL after following any redirects.
+     * Gets the final response URL after redirects.
      *
-     * @returns The response URL
+     * @returns Response URL (may differ from request original URL due to redirects)
      */
     url(): URL;
 
     /**
-     * Gets the query parameters from the response URL.
+     * Gets query parameters from the response URL.
      *
-     * @returns The {@link URLSearchParams} containing URL query parameters
+     * @returns {@link URLSearchParams} object containing parsed query string
      */
     queryParams(): URLSearchParams;
 
     /**
-     * Checks if the response status is in the successful range (200-299).
+     * Checks if the response indicates success.
      *
-     * @returns True if status is successful, false otherwise
+     * @returns True for status codes 200-299, false otherwise
      */
     ok(): boolean;
 
     /**
-     * Checks if the response is the result of a redirect.
+     * Checks if the response resulted from a redirect.
      *
-     * @returns True if response was redirected, false otherwise
+     * @returns True if response was redirected, false for direct responses
      */
     redirected(): boolean;
 
     /**
-     * Gets the status text of the response.
+     * Gets the HTTP status text.
      *
-     * @returns The status text string (e.g. "OK", "Not Found")
+     * @returns Status reason phrase (e.g., "OK", "Not Found")
      */
     status(): string;
 
     /**
-     * Gets the response type as defined by the Fetch API.
+     * Gets the response type classification.
      *
-     * @returns The {@link ResponseType} indicating how the response was obtained
+     * @returns ResponseType indicating response origin and security context
      */
     responseType(): ResponseType;
+
 
     /**
      * Gets the underlying Fetch API Response object.
      *
-     * Provides access to the native Response object for low-level operations
-     * or accessing features not exposed through the {@link HttpResponse} interface.
+     * Provides access to low-level Response methods not exposed
+     * by the {@link HttpResponse} interface.
      *
-     * @returns The native {@link Response} object from Fetch API
+     * @returns Native Response instance
      *
      * @example
-     * ```typescript
-     * const response = await client.send(request);
-     * const fetchResponse = response.primitiveResponse();
-     * const arrayBuffer = await fetchResponse.arrayBuffer();
+     * ```TypeScript
+     * const primitiveResponse = response.primitiveResponse();
+     * const blob = await primitiveResponse.blob();
      * ```
      *
      * @remarks
-     * Care should be taken when consuming the body from the primitive Response as it
-     * can only be read once. The HttpResponse methods should be preferred when possible.
-     *
-     * @see {@link https://developer.mozilla.org/en-US/docs/Web/API/Response|MDN Response API}
+     * The Response body can only be consumed once. Use {@link HttpResponse}
+     * methods when possible to avoid conflicts.
      */
     primitiveResponse(): Response;
 }

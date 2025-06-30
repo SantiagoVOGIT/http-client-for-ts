@@ -1,10 +1,14 @@
 /**
- * HTTP methods.
+ * Enumeration of standard HTTP request methods.
  *
- * @see [MDN HTTP Methods](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods)
- * @see [RFC 9110 - HTTP Methods](https://www.rfc-editor.org/rfc/rfc9110.html#name-methods)
+ * @example
+ * ```TypeScript
+ * // Creating a POST request
+ * .method(HttpMethod.POST)
+ * ```
  */
 export enum HttpMethod {
+
     GET = "GET",
     POST = "POST",
     PUT = "PUT",

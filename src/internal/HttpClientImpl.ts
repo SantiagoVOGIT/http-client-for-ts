@@ -1,43 +1,86 @@
-import { HttpClientType } from "../HttpClient";
+import { HttpConnectException } from "../error/HttpConnectException";
+import { HttpTimeoutException } from "../error/HttpTimeoutException";
+import { HttpClient } from "../HttpClient";
 import { HttpRequest } from "../HttpRequest";
 import { HttpResponse } from "../HttpResponse";
-import { HttpResponseImpl } from "./HttpResponseImpl";
-import { HttpConnectTimeoutException } from "../error/HttpConnectTimeoutException";
-import { HttpTimeoutException } from "../error/HttpTimeoutException";
-import { RetryConfig } from "./RetryConfig";
-import { RetryPolicy } from "../config-types/RetryPolicy";
+import { HttpStatus } from "../util/http-status/HttpStatus";
+import { MediaType } from "../util/MediaType";
 import { isFalsy, isType } from "./common/ValidationUtils";
-import { RequestInitBuilder } from "../util/RequestInitBuilder";
+import { HttpResponseImpl } from "./HttpResponseImpl";
+import { RequestInitBuilder } from "./RequestInitBuilder";
 
 /**
  * @internal
  */
-export class HttpClientImpl implements HttpClientType {
+export class HttpClientImpl implements HttpClient {
+
+    private static readonly NETWORK_ERROR_CODES: ReadonlySet<string> = new Set([
+        'ENOTFOUND',
+        'ECONNREFUSED',
+        'ECONNRESET',
+        'EHOSTUNREACH',
+        'ETIMEDOUT',
+        'EAI_AGAIN',
+        'ECONNABORTED'
+    ]);
+
+    private readonly JSON_MIME_TYPES: string[] = [
+        MediaType.APPLICATION_JSON,
+        MediaType.APPLICATION_PROBLEM_JSON,
+        MediaType.APPLICATION_GRAPHQL_RESPONSE,
+        MediaType.APPLICATION_NDJSON
+    ];
+
+    private readonly TEXT_MIME_TYPES: string[] = [
+        MediaType.TEXT_PLAIN,
+        MediaType.TEXT_HTML,
+        MediaType.TEXT_MARKDOWN,
+        MediaType.TEXT_EVENT_STREAM
+    ];
+
+    private readonly XML_MIME_TYPES: string[] = [
+        MediaType.APPLICATION_XML,
+        MediaType.TEXT_XML,
+        MediaType.APPLICATION_ATOM_XML,
+        MediaType.APPLICATION_RSS_XML,
+        MediaType.APPLICATION_XHTML_XML,
+        MediaType.APPLICATION_PROBLEM_XML
+    ];
+
+    private readonly BINARY_MIME_TYPES: string[] = [
+        MediaType.APPLICATION_OCTET_STREAM,
+        MediaType.APPLICATION_PDF,
+        MediaType.IMAGE_GIF,
+        MediaType.IMAGE_JPEG,
+        MediaType.IMAGE_PNG,
+        MediaType.APPLICATION_PROTOBUF,
+        MediaType.APPLICATION_CBOR
+    ];
+
+    private readonly FORM_MIME_TYPES: string[] = [
+        MediaType.MULTIPART_FORM_DATA,
+        MediaType.APPLICATION_FORM_URLENCODED,
+        MediaType.MULTIPART_MIXED,
+        MediaType.MULTIPART_RELATED
+    ];
+
+    private readonly STRUCTURED_TEXT_MIME_TYPES: string[] = [
+        MediaType.APPLICATION_YAML
+    ];
 
     private readonly _connectTimeout: number;
     private readonly _redirect: RequestRedirect;
     private readonly _priority: RequestPriority;
-    private readonly _controller: AbortController;
-    private readonly _retry: RetryConfig;
-
-    public readonly JSON_MIME_TYPES: string[] = ['application/json', 'application/problem+json', 'application/ld+json'];
-    public readonly TEXT_MIME_TYPES: string[] =
-        ['text/plain', 'text/html', 'text/css', 'text/javascript', 'application/javascript', 'application/ecmascript', 'application/xml', 'text/xml'];
-    public readonly BINARY_MIME_TYPES: string[] = ['application/json', 'application/problem+json', 'application/ld+json'];
-    public readonly FORM_MIME_TYPES: string[] = ['multipart/form-data', 'application/x-www-form-urlencoded'];
-    private readonly HTTP_NO_CONTENT: number = 204;
+    private readonly _abortControllers: Set<AbortController> = new Set();
 
     public constructor(
         connectTimeout: number,
         redirect: RequestRedirect,
-        priority: RequestPriority,
-        retry: RetryConfig
+        priority: RequestPriority
     ) {
         this._connectTimeout = connectTimeout;
         this._redirect = redirect;
         this._priority = priority;
-        this._retry = retry;
-        this._controller = new AbortController();
 
         Object.freeze(this);
     }
@@ -58,56 +101,38 @@ export class HttpClientImpl implements HttpClientType {
         if (isFalsy(request)) {
             throw new TypeError("Invalid request");
         }
-        return this._retry.retryPolicy() !== RetryPolicy.NEVER
-            ? this.executeWithRetry<T>(request)
-            : this.executeRequest<T>(request);
+        return this.executeRequest<T>(request);
     }
 
     public abort(): void {
-        this._controller.abort();
+        for (const controller of this._abortControllers) {
+            if (!controller.signal.aborted) {
+                controller.abort();
+            }
+        }
+        this._abortControllers.clear();
     }
 
     private async executeRequest<T>(request: HttpRequest): Promise<HttpResponse<T>> {
+        const requestInit: RequestInit = this.createRequestInit(request);
         try {
-            const requestInit: RequestInit = this.createRequestInit(request);
-            const timeoutId: number = this.setupTimeout(request);
-
             const response: Response = await fetch(request.url(), requestInit);
-            this.clearTimeout(timeoutId);
-
             return await this.createHttpResponse<T>(response, request);
         } catch (error) {
             throw this.handleRequestError(error);
         }
     }
 
-    private async executeWithRetry<T>(request: HttpRequest): Promise<HttpResponse<T>> {
-        let attempts: number = 0;
-        let lastError: Error;
-
-        while (attempts < this._retry.maxAttempts()) {
-            try {
-                const response: HttpResponse<T> = await this.executeRequest<T>(request);
-
-                if (this.shouldRetryForStatus(response.statusCode())) {
-                    attempts++;
-                    await this.delay();
-                    continue;
-                }
-
-                return response;
-            } catch (error) {
-                lastError = this.handleRequestError(error);
-
-                if (this.shouldRetryForError(lastError)) {
-                    attempts++;
-                    await this.delay();
-                    continue;
-                }
-                throw lastError;
-            }
-        }
-        throw lastError || new Error('Max retry attempts reached');
+    private async createHttpResponse<T>(response: Response, request: HttpRequest): Promise<HttpResponse<T>> {
+        const body: Awaited<T> = await this.deserializeBody<T>(response);
+        return new HttpResponseImpl<T>(
+            response.status,
+            body,
+            response.headers,
+            new URL(response.url),
+            request,
+            response
+        );
     }
 
     private createRequestInit(request: HttpRequest): RequestInit {
@@ -124,40 +149,108 @@ export class HttpClientImpl implements HttpClientType {
             .referrer(request.referrer())
             .referrerPolicy(request.referrerPolicy())
             .signal(this.getAbortSignal(request))
-            .build()
-    }
-
-    private setupTimeout(request: HttpRequest): number {
-        const timeout: number = request.timeout() || this._connectTimeout;
-        if (isFalsy(timeout)) return null;
-
-        return setTimeout((): void => this.abort(), timeout);
-    }
-
-    private clearTimeout(timeoutId: number): void {
-        if (timeoutId) clearTimeout(timeoutId);
+            .build();
     }
 
     private getAbortSignal(request: HttpRequest): AbortSignal {
-        return request.signal() || this._controller.signal;
+        const controller = new AbortController();
+        const resources = new Set<() => void>();
+
+        this._abortControllers.add(controller);
+
+        const cleanup = (): void => {
+            try {
+                resources.forEach(cleanupFn => cleanupFn());
+            } finally {
+                resources.clear();
+                this._abortControllers.delete(controller);
+            }
+        };
+
+        try {
+            if (controller.signal.aborted) {
+                cleanup();
+                return controller.signal;
+            }
+
+            controller.signal.addEventListener('abort', cleanup, { once: true });
+
+            this.setupTimeouts(controller, request, resources);
+            this.setupUserSignal(controller, request, resources);
+
+            return controller.signal;
+        } catch (error) {
+            console.warn('Error setting up abort signal:', error);
+            cleanup();
+            throw error;
+        } finally {
+            if (controller.signal.aborted) {
+                cleanup();
+            }
+        }
     }
 
-    private async createHttpResponse<T>(response: Response, request: HttpRequest): Promise<HttpResponse<T>> {
-        const body: Awaited<T> = await this.deserializeBody<T>(response);
-        return new HttpResponseImpl<T>(
-            response.status,
-            body,
-            response.headers,
-            new URL(response.url),
-            request,
-            response
-        );
+    private setupTimeouts(
+        controller: AbortController,
+        request: HttpRequest,
+        resources: Set<() => void>
+    ): void {
+        if (controller.signal.aborted) return;
+
+        const connectTimeout: number = this._connectTimeout;
+        const requestTimeout: number = request.timeout();
+
+        const effectiveTimeout: number = connectTimeout && requestTimeout
+            ? Math.min(connectTimeout, requestTimeout)
+            : connectTimeout || requestTimeout;
+
+        if (effectiveTimeout) {
+            const timeoutId: number = setTimeout(() => {
+                if (!controller.signal.aborted) {
+                    controller.abort();
+                }
+            }, effectiveTimeout);
+
+            resources.add((): void => clearTimeout(timeoutId));
+        }
     }
 
-    private serializeBody<T>(body: T): BodyInit {
-        if (isFalsy(body)) return null;
-        if (this.isDirectlySerializable(body)) return body as BodyInit;
+    private setupUserSignal(
+        controller: AbortController,
+        request: HttpRequest,
+        resources: Set<() => void>
+    ): void {
+        if (controller.signal.aborted) return;
 
+        const userSignal: AbortSignal = request.signal();
+        if (!userSignal) return;
+
+        if (userSignal.aborted) {
+            controller.abort();
+            return;
+        }
+
+        const abortHandler = (): void => {
+            if (!controller.signal.aborted) {
+                controller.abort();
+            }
+        };
+        try {
+            userSignal.addEventListener('abort', abortHandler, { once: true });
+            resources.add((): void => userSignal
+                .removeEventListener('abort', abortHandler));
+        } catch (error) {
+            console.warn('Failed to setup user signal abort handler:', error);
+        }
+    }
+
+    private serializeBody(body: unknown): BodyInit {
+        if (body == null) {
+            return undefined;
+        }
+        if (this.isDirectlySerializable(body)) {
+            return body as BodyInit;
+        }
         return this.serializeToJson(body);
     }
 
@@ -168,40 +261,44 @@ export class HttpClientImpl implements HttpClientType {
             body instanceof FormData ||
             body instanceof URLSearchParams ||
             body instanceof ReadableStream ||
-            isType(body, 'string') ||
-            ArrayBuffer.isView(body)
+            ArrayBuffer.isView(body) ||
+            isType(body, 'string')
         );
     }
 
-    private serializeToJson<T>(body: T): string {
+    private serializeToJson(body: unknown): string {
         try {
             return JSON.stringify(body);
-        } catch (error) {
-            const errorMessage: string = error instanceof Error ? error.message : String(error);
-            throw new TypeError(`Failed to serialize request body: ${errorMessage}`);
+        } catch (err) {
+            const errMsg: string = this.extractError(err);
+            throw new TypeError(`Failed to serialize request body: ${ errMsg }`);
         }
     }
 
     private async deserializeBody<T>(response: Response): Promise<T> {
-        if (this.hasNoContent(response)) return null as T;
+        const contentLength: string = response.headers.get('content-length');
+        const isNoContent: boolean = response.status === HttpStatus.NO_CONTENT.value() ||
+            !response.body ||
+            (contentLength === '0');
+        const isBodyUsed: boolean = response.bodyUsed;
 
+        if (isNoContent) {
+            return null as T;
+        }
+        if (isBodyUsed) {
+            throw new TypeError("Response body has already been consumed");
+        }
         const mimeType: string = this.getMimeType(response);
+        const message: string = "Failed to deserialize response body with content-type: ";
         try {
             return await this.deserializeByMimeType<T>(response, mimeType);
-        } catch (error) {
-            const errorMessage: string = error instanceof Error ? error.message : String(error);
-            throw new TypeError(
-                `Failed to deserialize response body with content-type '${mimeType}': ${errorMessage}`
-            );
+        } catch (err) {
+            throw new TypeError(`${ message }${ mimeType }. ${ this.extractError(err) }`);
         }
     }
 
-    private hasNoContent(response: Response): boolean {
-        return response.status === this.HTTP_NO_CONTENT || response.body === null;
-    }
-
     private getMimeType(response: Response): string {
-        const contentType: string = response.headers.get('Content-Type') || '';
+        const contentType: string = response.headers.get('content-type') || '';
         return contentType.split(';')[0].toLowerCase().trim();
     }
 
@@ -209,77 +306,87 @@ export class HttpClientImpl implements HttpClientType {
         if (this.JSON_MIME_TYPES.includes(mimeType)) {
             return await response.json();
         }
-        if (this.TEXT_MIME_TYPES.includes(mimeType)) {
-            return await response.text() as unknown as T;
-        }
         if (this.BINARY_MIME_TYPES.includes(mimeType)) {
-            return await response.blob() as unknown as T;
+            return await response.blob() as T;
         }
         if (this.FORM_MIME_TYPES.includes(mimeType)) {
-            return await response.formData() as unknown as T;
+            return await response.formData() as T;
         }
-
+        if (this.TEXT_MIME_TYPES.includes(mimeType) ||
+            this.XML_MIME_TYPES.includes(mimeType) ||
+            this.STRUCTURED_TEXT_MIME_TYPES.includes(mimeType)) {
+            return await response.text() as T;
+        }
         return this.attemptJsonFallback<T>(response);
     }
 
     private async attemptJsonFallback<T>(response: Response): Promise<T> {
+        const text: string = await response.text();
         try {
-            return await response.json();
+            return JSON.parse(text) as T;
         } catch {
-            return await response.text() as unknown as T;
+            return text as T;
         }
     }
 
-    private handleRequestError(error: unknown): Error {
-        if (isFalsy(error)) {
-            return new Error("Unknown error occurred");
+    private handleRequestError(err: unknown): Error {
+        const detail = this.extractError(err);
+
+        if (isFalsy(err)) {
+            return new Error("An unknown error has occurred");
         }
-        if (this.isNetworkError(error)) {
-            return new HttpConnectTimeoutException("Connection could not be established with the server");
+        if (err instanceof Error && err.name === "AbortError") {
+            return new HttpTimeoutException(
+                `Request exceeded configured timeout duration: ${ detail }`
+            );
         }
-        if (this.isTimeoutError(error)) {
-            return new HttpTimeoutException("Request exceeded configured timeout duration");
+        if (this.isNetworkError(err)) {
+            return new HttpConnectException(
+                `Connection could not be established with the server: ${ detail }`
+            );
         }
-        return error instanceof Error ? error : new Error("An unexpected error has occurred: " + String(error));
+        return err instanceof Error
+            ? err
+            : new Error(`An unexpected error has occurred: ${ detail }`);
     }
 
-    private isNetworkError(error: unknown): boolean {
-        return error instanceof TypeError &&
-            error.message.toLowerCase().includes('failed to fetch');
-    }
-
-    private isTimeoutError(error: unknown): boolean {
-        return error instanceof Error && error.name === 'AbortError';
-    }
-
-    private shouldRetryForStatus(status: number): boolean {
-        const policy: RetryPolicy = this._retry.retryPolicy();
-        switch (policy) {
-            case RetryPolicy.NEVER:
-                return false;
-            case RetryPolicy.ON_SERVER_ERROR:
-                return status >= 500;
-            case RetryPolicy.ALWAYS:
-                return status !== 200;
-            default:
-                return false;
+    private isNetworkError(err: unknown): boolean {
+        if (typeof DOMException !== 'undefined' && err instanceof DOMException) {
+            return err.name === 'NetworkError';
         }
-    }
 
-    private shouldRetryForError(error: Error): boolean {
-        const policy: RetryPolicy = this._retry.retryPolicy();
-        switch (policy) {
-            case RetryPolicy.NEVER:
-                return false;
-            case RetryPolicy.ON_NETWORK_ERROR:
-            case RetryPolicy.ALWAYS:
-                return error instanceof HttpConnectTimeoutException;
-            default:
-                return false;
+        if (err instanceof TypeError) {
+            const msg: string = err.message.toLowerCase();
+            return /failed to fetch|fetch failed|network error|network request failed|network timeout/
+                .test(msg);
         }
+
+        if (err && typeof err === 'object') {
+            const e = err as Record<string, any>;
+            if (typeof e.code === 'string' && HttpClientImpl.NETWORK_ERROR_CODES.has(e.code)) {
+                return true;
+            }
+            if (e.name === 'FetchError' && e.type === 'system') {
+                return true;
+            }
+        }
+        return false;
     }
 
-    private async delay(): Promise<void> {
-        await new Promise(resolve => setTimeout(resolve, this._retry.delay()));
+    private extractError(error: unknown): string {
+        if (error instanceof Error) {
+            return error.message;
+        }
+        if (typeof error === 'string') {
+            return error;
+        }
+        if (error && typeof error === 'object') {
+            try {
+                return JSON.stringify(error);
+            } catch {
+                return Object.prototype.toString.call(error);
+            }
+        }
+        return String(error);
     }
 }

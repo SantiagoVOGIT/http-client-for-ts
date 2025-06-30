@@ -1,16 +1,16 @@
-import { HttpRequestType } from "../HttpRequest";
-import { HttpMethod } from "../req-types/HttpMethod";
+import { HttpRequest } from "../HttpRequest";
+import { HttpMethod } from "../util/HttpMethod";
 
 /**
  * @internal
  */
-export class HttpRequestImpl implements HttpRequestType {
+export class HttpRequestImpl implements HttpRequest {
 
     private readonly _url: URL;
     private readonly _headers: Headers;
     private readonly _timeout: number;
-    private readonly _method: HttpMethod;
-    private readonly _body: unknown
+    private readonly _method: HttpMethod | string;
+    private readonly _body: unknown;
     private readonly _queryParams: URLSearchParams;
     private readonly _cache: RequestCache;
     private readonly _credentials: RequestCredentials;
@@ -21,7 +21,7 @@ export class HttpRequestImpl implements HttpRequestType {
     private readonly _referrerPolicy: ReferrerPolicy;
 
     public constructor(
-        method: HttpMethod,
+        method: HttpMethod | string,
         url: URL,
         headers: Headers,
         timeout: number,
@@ -53,25 +53,28 @@ export class HttpRequestImpl implements HttpRequestType {
     }
 
     public url(): URL {
-        const url: URL = this._url;
-        url.search = this._queryParams.toString();
+        const url: URL = new URL(this._url.toString());
+        const queryString: string = this._queryParams.toString();
+        if (queryString) {
+            url.search = queryString;
+        }
         return url;
+    }
+
+    public method(): string {
+        return this._method.toString();
     }
 
     public headers(): Headers {
         return this._headers;
     }
 
-    public timeout(): number {
-        return this._timeout;
-    }
-
-    public method(): string {
-        return this._method;
-    }
-
     public body<T>(): T {
         return this._body as T;
+    }
+
+    public timeout(): number {
+        return this._timeout;
     }
 
     public queryParams(): URLSearchParams {
