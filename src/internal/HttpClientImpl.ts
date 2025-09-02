@@ -85,7 +85,7 @@ export class HttpClientImpl implements HttpClient {
         Object.freeze(this);
     }
 
-    public connectTimeout(): number {
+    public connectTimeout(): number | null {
         return this._connectTimeout;
     }
 
@@ -198,7 +198,7 @@ export class HttpClientImpl implements HttpClient {
         if (controller.signal.aborted) return;
 
         const connectTimeout: number = this._connectTimeout;
-        const requestTimeout: number = request.timeout();
+    const requestTimeout: number | null = request.timeout();
 
         const effectiveTimeout: number = connectTimeout && requestTimeout
             ? Math.min(connectTimeout, requestTimeout)
@@ -222,7 +222,7 @@ export class HttpClientImpl implements HttpClient {
     ): void {
         if (controller.signal.aborted) return;
 
-        const userSignal: AbortSignal = request.signal();
+    const userSignal: AbortSignal | null = request.signal();
         if (!userSignal) return;
 
         if (userSignal.aborted) {
@@ -387,6 +387,6 @@ export class HttpClientImpl implements HttpClient {
                 return Object.prototype.toString.call(error);
             }
         }
-        return String(error);
+        throw error;
     }
 }

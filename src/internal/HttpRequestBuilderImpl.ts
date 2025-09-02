@@ -16,7 +16,7 @@ export class HttpRequestBuilderImpl implements Builder {
 
     private _url: URL;
     private readonly _headers: Headers;
-    private _timeout: number;
+    private _timeout: number | null;
     private _method: HttpMethod | string;
     private _body: unknown;
     private _queryParams: URLSearchParams;
@@ -24,7 +24,7 @@ export class HttpRequestBuilderImpl implements Builder {
     private _credentials: RequestCredentials;
     private _keepalive: boolean;
     private _mode: RequestMode;
-    private _signal: AbortSignal;
+    private _signal: AbortSignal | null;
     private _referrer: string;
     private _referrerPolicy: ReferrerPolicy;
 
@@ -140,7 +140,7 @@ export class HttpRequestBuilderImpl implements Builder {
         return this;
     }
 
-    public signal(signal: AbortSignal): Builder {
+    public signal(signal: AbortSignal | null): Builder {
         if (signal !== null && !(signal instanceof AbortSignal)) {
             throw new TypeError("Invalid abort signal: " + signal);
         }
@@ -168,11 +168,11 @@ export class HttpRequestBuilderImpl implements Builder {
         this.ensureRequest();
         return new HttpRequestImpl(
             this._method,
-            this._url,
-            this._headers,
+            new URL(this._url.toString()),
+            new Headers(this._headers),
             this._timeout,
             this._signal,
-            this._queryParams,
+            new URLSearchParams(this._queryParams),
             this._body,
             this._cache,
             this._credentials,

@@ -49,7 +49,7 @@ export abstract class HttpClient {
      *
      * @returns Timeout duration or `null` if not set
      */
-    public abstract connectTimeout(): number;
+    public abstract connectTimeout(): number | null;
 
     /**
      * Gets the redirect handling policy.

@@ -32,7 +32,7 @@ export class HttpResponseImpl<T> implements HttpResponse<T> {
         Object.freeze(this);
     }
 
-    public httpStatus(): HttpStatus {
+    public httpStatus(): HttpStatus | null {
         return HttpStatus.resolve(this._statusCode);
     }
 

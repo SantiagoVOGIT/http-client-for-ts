@@ -72,14 +72,14 @@ export abstract class HttpRequest {
      * @template T Expected body type
      * @returns Typed body content, or `null` if not set
      */
-    public abstract body<T>(): T;
+    public abstract body<T>(): T | null;
 
     /**
      * Gets the request timeout in milliseconds.
      *
-     * @returns The timeout duration, or null if no timeout set
+     * @returns The timeout duration, or `null` if no timeout set
      */
-    public abstract timeout(): number;
+    public abstract timeout(): number | null;
 
     /** @internal */
     public abstract cache(): RequestCache;
@@ -94,7 +94,7 @@ export abstract class HttpRequest {
     public abstract mode(): RequestMode;
 
     /** @internal */
-    public abstract signal(): AbortSignal;
+    public abstract signal(): AbortSignal | null;
 
     /** @internal */
     public abstract referrer(): string;
@@ -206,7 +206,7 @@ export interface Builder {
      *
      * @remarks Serialization rules:
      * - Direct pass-through: {@link FormData}, {@link Blob}, {@link ArrayBuffer}, {@link URLSearchParams},
-     * {@link ReadableStream}, typed arrays, `string`f
+     * {@link ReadableStream}, typed arrays, `string`
      * - JSON serialization: Objects, primitives (except string)
      * - Null conversion: `null`, `undefined` → `null`
      *
@@ -302,7 +302,7 @@ export interface Builder {
      * // Later: controller.abort();
      * ```
      */
-     signal(signal: AbortSignal): Builder;
+     signal(signal: AbortSignal | null): Builder;
 
     /**
      * Sets the request referrer URL.

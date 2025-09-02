@@ -7,7 +7,6 @@ export class RequestInitBuilder {
     private _cache: RequestCache;
     private _credentials: RequestCredentials;
     private _headers: HeadersInit;
-    private _integrity: string;
     private _keepalive: boolean;
     private _method: string;
     private _mode: RequestMode;
@@ -16,7 +15,6 @@ export class RequestInitBuilder {
     private _referrer: string;
     private _referrerPolicy: ReferrerPolicy;
     private _signal: AbortSignal | null;
-    private _window: null;
 
     public static builder(): RequestInitBuilder {
         return new RequestInitBuilder();
@@ -34,11 +32,6 @@ export class RequestInitBuilder {
 
     public credentials(credentials: RequestCredentials): this {
         this._credentials = credentials;
-        return this;
-    }
-
-    public integrity(integrity: string): this {
-        this._integrity = integrity;
         return this;
     }
 
@@ -87,18 +80,12 @@ export class RequestInitBuilder {
         return this;
     }
 
-    public window(window: null): this {
-        this._window = window;
-        return this;
-    }
-
     public build(): RequestInit {
         return {
             body: this._body,
             cache: this._cache,
             credentials: this._credentials,
             headers: this._headers,
-            integrity: this._integrity,
             keepalive: this._keepalive,
             method: this._method,
             mode: this._mode,
@@ -107,7 +94,6 @@ export class RequestInitBuilder {
             referrer: this._referrer,
             referrerPolicy: this._referrerPolicy,
             signal: this._signal,
-            window: this._window
         };
     }
 }

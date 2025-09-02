@@ -1,6 +1,6 @@
 export { HttpClient } from './HttpClient';
 export { HttpRequest } from './HttpRequest';
-export { HttpResponse } from './HttpResponse';
+export type { HttpResponse } from './HttpResponse';
 export { HttpMethod } from './util/HttpMethod';
 export { MediaType } from './util/MediaType';
 export { HttpHeaders } from './util/HttpHeaders';
@@ -15,3 +15,4 @@ export { Referrer } from './init-types/Referrer';
 export { HttpException } from './error/HttpException';
 export { HttpConnectException } from './error/HttpConnectException';
 export { HttpTimeoutException } from './error/HttpTimeoutException';
+

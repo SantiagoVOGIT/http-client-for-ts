@@ -16,7 +16,8 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist",
+    "analyze": "webpack-bundle-analyzer dist/index.js"
   },
   "author": {
     "name": "SantiagoVOGIT",
@@ -48,7 +49,9 @@
     "README.md"
   ],
   "devDependencies": {
-    "typescript": "^5.8.2"
+    "typescript": "^5.8.2",
+    "vitest": "^3.2.4",
+    "webpack-bundle-analyzer": "^4.10.2"
   },
   "peerDependencies": {
     "typescript": ">=5.0.0"

@@ -39,7 +39,7 @@ export interface HttpResponse<T> {
      * }
      * ```
      */
-    httpStatus(): HttpStatus;
+    httpStatus(): HttpStatus | null;
 
     /**
      * Gets the numeric HTTP status code.

@@ -8,7 +8,7 @@ export class HttpRequestImpl implements HttpRequest {
 
     private readonly _url: URL;
     private readonly _headers: Headers;
-    private readonly _timeout: number;
+    private readonly _timeout: number | null;
     private readonly _method: HttpMethod | string;
     private readonly _body: unknown;
     private readonly _queryParams: URLSearchParams;
@@ -16,7 +16,7 @@ export class HttpRequestImpl implements HttpRequest {
     private readonly _credentials: RequestCredentials;
     private readonly _keepalive: boolean;
     private readonly _mode: RequestMode;
-    private readonly _signal: AbortSignal;
+    private readonly _signal: AbortSignal | null;
     private readonly _referrer: string;
     private readonly _referrerPolicy: ReferrerPolicy;
 
@@ -24,8 +24,8 @@ export class HttpRequestImpl implements HttpRequest {
         method: HttpMethod | string,
         url: URL,
         headers: Headers,
-        timeout: number,
-        signal: AbortSignal,
+        timeout: number | null,
+        signal: AbortSignal | null,
         queryParams: URLSearchParams,
         body: unknown,
         cache: RequestCache,
@@ -69,11 +69,11 @@ export class HttpRequestImpl implements HttpRequest {
         return this._headers;
     }
 
-    public body<T>(): T {
-        return this._body as T;
+    public body<T>(): T | null {
+        return this._body as T | null;
     }
 
-    public timeout(): number {
+    public timeout(): number | null {
         return this._timeout;
     }
 
@@ -97,7 +97,7 @@ export class HttpRequestImpl implements HttpRequest {
         return this._mode;
     }
 
-    public signal(): AbortSignal {
+    public signal(): AbortSignal | null {
         return this._signal;
     }
 
